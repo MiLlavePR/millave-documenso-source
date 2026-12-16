@@ -1,0 +1,12 @@
+{
+  "handoff": "lh1.S7Bvjk46dxU.AwMDAwMDAwMDAwMD.3tpgKfZB0GB0GK8wejhf5URbFlO38f4uVc4AXo7x147Ffz9kOAcSubVDZcuRBPkUqqAocQPHatBTBj2LdMSEl6fxlZyxkPNxkW9DOPfsGk4dSdaTCTrFu44QHNeFCS53YjPoXGsscSQaMP6927CsOjsfwUN3FNDVe_zsM1L-DKiVMrJPJmWlxaSDXhfTZ4E33ihQOr8wYzA.yiRJCBJRb6-Gm-7radBp8w.x6kA-D82lbrzz0f_JeOOQ_aeH3kJqVTU2LYzQzFje-s",
+  "claims": {
+    "v": 1,
+    "iss": "https://millave.pr",
+    "aud": "https://sign.millave.pr",
+    "iat": 1700000000,
+    "exp": 1700000090,
+    "locale": "es",
+    "targetPath": "/sign/1234567890abcdef"
+  }
+}
