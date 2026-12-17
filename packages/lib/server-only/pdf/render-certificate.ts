@@ -63,7 +63,7 @@ type GenerateCertificateOptions = {
 // Helper function to get device info from user agent
 const getDevice = (userAgent?: string | null): string => {
   if (!userAgent) {
-    return '';
+    return 'Unknown';
   }
 
   const parser = new UAParser(userAgent);
@@ -72,25 +72,23 @@ const getDevice = (userAgent?: string | null): string => {
 
   const result = parser.getResult();
 
-  const browser = [result.browser.name, result.browser.version].filter(Boolean).join(' ');
-
-  return [result.os.name, browser].filter(Boolean).join(' - ');
+  return `${result.os.name} - ${result.browser.name} ${result.browser.version}`;
 };
 
-const textMutedForegroundLight = '#475569';
+const textMutedForegroundLight = '#929DAE';
 const textForeground = '#000';
-const textMutedForeground = '#475569';
+const textMutedForeground = '#64748B';
 const textRejectedRed = '#dc2626';
-const textBase = 12;
-const textSm = 12;
-const textXs = 12;
+const textBase = 10;
+const textSm = 9;
+const textXs = 8;
 const fontMedium = '500';
 
-const columnWidthPercentages = [29, 28, 43];
+const columnWidthPercentages = [30, 30, 40];
 const rowPadding = 12;
 const tableHeaderHeight = 38;
 const pageTopMargin = 72;
-const pageBottomMargin = 36;
+const pageBottomMargin = 24;
 const contentMaxWidth = 768;
 
 const titleFontSize = 18;
@@ -133,7 +131,7 @@ const renderLabelAndText = (options: RenderLabelAndTextOptions) => {
     fontFamily: 'Inter',
     text: options.text,
     fill: valueFill,
-    wrap: 'word',
+    wrap: 'char',
     fontSize: textSm,
   });
 
@@ -158,7 +156,7 @@ const renderRowHeader = (options: RenderRowHeaderOptions) => {
 
   const headerFontStyling = {
     fontFamily: 'Inter',
-    fontSize: 12,
+    fontSize: 11,
     fontStyle: fontMedium,
     verticalAlign: 'middle',
     fill: textMutedForeground,
@@ -214,7 +212,7 @@ const renderColumnOne = (options: RenderColumnOptions) => {
   const textFontStyling = {
     x: 0,
     fontFamily: 'Inter',
-    wrap: 'word',
+    wrap: 'char',
     lineHeight: 1.2,
     fill: textMutedForeground,
     width: width - columnPadding,
@@ -401,7 +399,7 @@ const renderColumnTwo = (options: RenderColumnOptions) => {
 
   const deviceLabelAndText = renderLabelAndText({
     label: i18n._(msg`Device`),
-    text: getDevice(relevantLog?.userAgent) || i18n._(msg`Unknown`),
+    text: getDevice(relevantLog?.userAgent),
     width,
     y: column.getClientRect().height + 6,
   });
