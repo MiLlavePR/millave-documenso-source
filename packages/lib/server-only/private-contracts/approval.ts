@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 
 import { AppError, AppErrorCode } from '../../errors/app-error';
+import { acceptsPreviewDatabase } from './database-url';
 
 const positive = z.number().int().positive();
 const uuid = z.string().uuid();
@@ -69,18 +70,19 @@ export const approvedPreview = () => {
     seal.origin !== 'https://documenso-production-2654.up.railway.app' &&
     !env.NEXT_PRIVATE_DATABASE_REPLICA_URLS && !env.NEXT_PUBLIC_BASE_PATH &&
     seal.emails.length === emails.size && seal.emails.every((address) => address === address.toLowerCase()));
-  const connection = (url: string | undefined, role: string) => {
-    const parsed = new URL(url ?? '');
-    expected(parsed.protocol === 'postgresql:' && parsed.hostname === seal.databaseHost &&
-      parsed.pathname === '/' + seal.database && parsed.username === role && parsed.password &&
-      (!parsed.port || parsed.port === '5432') && !parsed.hash &&
-      (parsed.search === '?sslmode=require' || parsed.search === '?sslmode=require&pgbouncer=true'));
-    return parsed.href;
-  };
-  connection(env.NEXT_PRIVATE_DATABASE_URL, 'sign17_runtime');
-  const issue = connection(env.ML_PRIVATE_ISSUE_DATABASE_URL, 'sign17_issue');
-  const register = connection(env.ML_PRIVATE_REGISTER_DATABASE_URL, 'sign17_register');
-  const receipt = connection(env.ML_PRIVATE_RECEIPT_DATABASE_URL, 'sign17_receipt');
+  const issue = env.ML_PRIVATE_ISSUE_DATABASE_URL;
+  const register = env.ML_PRIVATE_REGISTER_DATABASE_URL;
+  const receipt = env.ML_PRIVATE_RECEIPT_DATABASE_URL;
+  if (
+    !acceptsPreviewDatabase(env.NEXT_PRIVATE_DATABASE_URL, seal, 'sign17_runtime') ||
+    !acceptsPreviewDatabase(issue, seal, 'sign17_issue') ||
+    !acceptsPreviewDatabase(register, seal, 'sign17_register') ||
+    !acceptsPreviewDatabase(receipt, seal, 'sign17_receipt')
+  ) {
+    throw new AppError(AppErrorCode.INVALID_REQUEST, {
+      message: 'Private signing service unavailable',
+    });
+  }
   clients ??= {
     issue: client(issue),
     register: client(register),
