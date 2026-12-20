@@ -111,6 +111,30 @@ ENV NEXT_PRIVATE_TELEMETRY_HOST="$NEXT_PRIVATE_TELEMETRY_HOST"
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nodejs
 
+# Railway volumes are writable. The signing process must be unable to replace
+# the public database trust anchor after the image is built.
+ARG RAILWAY_ENVIRONMENT_NAME=""
+ARG CONTRATOS_PREVIEW_DB_CA_PEM_BASE64=""
+ARG CONTRATOS_PREVIEW_DB_CA_SHA256=""
+RUN set -eu; \
+    if [ "$RAILWAY_ENVIRONMENT_NAME" = contratos-preview ] || \
+       [ -n "$CONTRATOS_PREVIEW_DB_CA_PEM_BASE64$CONTRATOS_PREVIEW_DB_CA_SHA256" ]; then \
+      printf '%s\n' 'Checking the public Contratos Preview database certificate'; \
+      test -n "$CONTRATOS_PREVIEW_DB_CA_PEM_BASE64"; \
+      test "${#CONTRATOS_PREVIEW_DB_CA_SHA256}" -eq 64; \
+      printf '%s\n' "$CONTRATOS_PREVIEW_DB_CA_SHA256" | grep -Eq '^[a-f0-9]{64}$'; \
+      install -d -m 0755 /run/secrets; \
+      certificate=/run/secrets/contratos-preview-postgres-ca.pem; \
+      printf '%s' "$CONTRATOS_PREVIEW_DB_CA_PEM_BASE64" | base64 -d > "$certificate"; \
+      fingerprint=$(sha256sum "$certificate"); \
+      test "${fingerprint%% *}" = "$CONTRATOS_PREVIEW_DB_CA_SHA256"; \
+      certificate_pem=$(openssl x509 -in "$certificate" -outform PEM); \
+      printf '%s\n' "$certificate_pem" | cmp -s - "$certificate"; \
+      openssl x509 -in "$certificate" -noout -ext basicConstraints | grep -q 'CA:TRUE'; \
+      chmod 0444 "$certificate"; \
+      chmod 0555 /run/secrets; \
+    fi
+
 USER nodejs
 
 WORKDIR /app
