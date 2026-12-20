@@ -1,3 +1,4 @@
+import { approvedPreview, requirePreview, sha } from '@documenso/lib/server-only/private-contracts/preview';
 import { getServerLimits } from '@documenso/ee/server-only/limits/server';
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import { convertToPdf } from '@documenso/lib/server-only/document-conversion';
@@ -129,6 +130,14 @@ export const createEnvelopeRouteCaller = async ({
     });
   }
 
+  const scope = approvedPreview();
+  if (scope) {
+    requirePreview(scope.userId === userId && scope.teamId === teamId && apiRequestMetadata.auth === 'api' &&
+      apiRequestMetadata.source === 'apiV2' && externalId && files.length === 1 &&
+      files[0].type === 'application/pdf' && type === 'DOCUMENT' && !formValues && !contents.length &&
+      !contentImages.length && !attachments?.length && !delegatedDocumentOwner);
+  }
+
   // For each file: convert to PDF if needed, normalize, extract & clean placeholders, then upload.
   const envelopeItems = await Promise.all(
     files.map(async (file) => {
@@ -156,6 +165,10 @@ export const createEnvelopeRouteCaller = async ({
       });
 
       return {
+        ...(scope && {
+          uploadDigest: sha(new Uint8Array(await file.arrayBuffer())),
+          storedDigest: sha(cleanedPdf),
+        }),
         title: file.name,
         documentDataId: documentData.id,
         placeholders,
@@ -225,6 +238,10 @@ export const createEnvelopeRouteCaller = async ({
     userId,
     teamId,
     internalVersion: 2,
+    privateUpload: scope ? {
+      original: envelopeItems[0].uploadDigest,
+      normalized: envelopeItems[0].storedDigest,
+    } : undefined,
     data: {
       type,
       title,

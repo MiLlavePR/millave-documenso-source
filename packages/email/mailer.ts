@@ -51,6 +51,15 @@ import { MailChannelsTransport } from './transports/mailchannels';
  * - `NEXT_PRIVATE_SMTP_SERVICE` is optional and used specifically for well-known services like Gmail.
  */
 const getTransport = (): Transporter => {
+  if (process.env.ML_PRIVATE_PREVIEW_ONLY || process.env.ML_PRIVATE_PREVIEW_CONFIG ||
+      process.env.ML_PRIVATE_ISSUE_DATABASE_URL || process.env.ML_PRIVATE_REGISTER_DATABASE_URL ||
+      process.env.ML_PRIVATE_RECEIPT_DATABASE_URL) {
+    return createTransport({
+      streamTransport: true,
+      buffer: false,
+    });
+  }
+
   const transport = env('NEXT_PRIVATE_SMTP_TRANSPORT') ?? 'smtp-auth';
 
   if (transport === 'mailchannels') {

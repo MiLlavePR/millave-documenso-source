@@ -1,3 +1,4 @@
+import { approvedPreview, requirePreview } from '../private-contracts/preview';
 import { AdminRuleEngine } from '@documenso/ee/server-only/admin-rules/admin-rule-engine';
 import { DocumentInviteEmailTemplate } from '@documenso/email/templates/document-invite';
 import { resolveExpiresAt } from '@documenso/lib/constants/envelope-expiration';
@@ -58,6 +59,8 @@ export const resendDocument = async ({ id, userId, recipients, teamId, requestMe
       twoFactorEnabled: true,
     },
   });
+
+  requirePreview(!approvedPreview());
 
   // Refuse to resend on behalf of a disabled account. Guards
   // document.redistribute / envelope.redistribute and the API v1 equivalent.

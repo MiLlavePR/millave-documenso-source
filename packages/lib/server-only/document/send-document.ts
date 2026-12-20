@@ -1,3 +1,4 @@
+import { approvedPreview, markDistribution, requirePreview } from '../private-contracts/preview';
 import { AdminRuleEngine } from '@documenso/ee/server-only/admin-rules/admin-rule-engine';
 import type {
   AdminRuleEventEnvelope,
@@ -67,6 +68,7 @@ export type SendDocumentOptions = {
   id: EnvelopeIdOptions;
   userId: number;
   teamId: number;
+  privateRequest?: string;
   sendEmail?: boolean;
   /**
    * Skips the admin rules here, for callers that already ran them for this document, as direct links
@@ -81,6 +83,7 @@ export const sendDocument = async ({
   userId,
   teamId,
   sendEmail,
+  privateRequest,
   bypassAdminRules,
   requestMetadata,
 }: SendDocumentOptions) => {
@@ -174,6 +177,15 @@ export const sendDocument = async ({
 
   if (!envelope) {
     throw new Error('Document not found');
+  }
+
+  const preview = approvedPreview();
+  if (preview || privateRequest) {
+    requirePreview(preview && privateRequest && envelope.status === DocumentStatus.DRAFT &&
+      envelope.externalId === privateRequest && preview.userId === userId && preview.teamId === teamId &&
+      !bypassAdminRules && sendEmail === false && envelope.recipients.length > 0 &&
+      envelope.recipients.every((r) => r.role === RecipientRole.SIGNER && r.signingStatus === SigningStatus.NOT_SIGNED) &&
+      !envelope.contents.length && !envelope.formValues);
   }
 
   if (envelope.recipients.length === 0) {
@@ -381,6 +393,9 @@ export const sendDocument = async ({
     const { status: lockedStatus } = await lockEnvelope(tx, envelope.id);
 
     assertStatusUnchangedSinceRead(envelope, lockedStatus);
+    if (preview && privateRequest) {
+      await markDistribution(tx, preview, envelope.id, privateRequest);
+    }
 
     if (envelope.status === DocumentStatus.DRAFT) {
       await tx.documentAuditLog.create({
@@ -409,6 +424,9 @@ export const sendDocument = async ({
     assertRecipientsHaveRequiredFields(lockedEnvelope);
 
     const fieldsToAutoInsert = resolveFieldsToAutoInsert(lockedEnvelope);
+    if (preview) {
+      requirePreview(fieldsToAutoInsert.length === 0);
+    }
 
     if (envelope.internalVersion === 2) {
       const autoInsertedFields = await Promise.all(

@@ -1,3 +1,4 @@
+import { approvedPreview, recordUpload, requirePreview } from '../private-contracts/preview';
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import type { PlaceholderInfo } from '@documenso/lib/server-only/pdf/auto-place-fields';
 import { convertPlaceholdersToFieldInputs } from '@documenso/lib/server-only/pdf/auto-place-fields';
@@ -85,6 +86,7 @@ type CreateEnvelopeContentOptions = {
 };
 
 export type CreateEnvelopeOptions = {
+  privateUpload?: { original?: string; normalized?: string };
   userId: number;
   teamId: number;
   normalizePdf?: boolean;
@@ -134,6 +136,7 @@ export type CreateEnvelopeOptions = {
 };
 
 export const createEnvelope = async ({
+  privateUpload,
   userId,
   teamId,
   normalizePdf,
@@ -694,6 +697,15 @@ export const createEnvelope = async ({
       throw new AppError(AppErrorCode.NOT_FOUND, {
         message: 'Envelope not found',
       });
+    }
+
+    const preview = approvedPreview();
+    if (preview || privateUpload) {
+      requirePreview(preview && privateUpload?.original && privateUpload.normalized && externalId &&
+        createdEnvelope.envelopeItems.length === 1 && !envelopeItems[0].placeholders?.length &&
+        !normalizePdf && createdEnvelope.userId === preview.userId && createdEnvelope.teamId === preview.teamId);
+      await recordUpload(tx, createdEnvelope.id, externalId, createdEnvelope.envelopeItems[0].documentDataId,
+        privateUpload.original, privateUpload.normalized, preview);
     }
 
     // Only create audit logs for documents.

@@ -63,7 +63,7 @@ type GenerateCertificateOptions = {
 // Helper function to get device info from user agent
 const getDevice = (userAgent?: string | null): string => {
   if (!userAgent) {
-    return 'Unknown';
+    return '';
   }
 
   const parser = new UAParser(userAgent);
@@ -72,23 +72,21 @@ const getDevice = (userAgent?: string | null): string => {
 
   const result = parser.getResult();
 
-  return `${result.os.name} - ${result.browser.name} ${result.browser.version}`;
+  const browser = [result.browser.name, result.browser.version].filter(Boolean).join(' ');
+
+  return [result.os.name, browser].filter(Boolean).join(' - ');
 };
 
-const textMutedForegroundLight = '#929DAE';
-const textForeground = '#000';
-const textMutedForeground = '#64748B';
+const textMutedForeground = '#475569';
 const textRejectedRed = '#dc2626';
-const textBase = 10;
-const textSm = 9;
-const textXs = 8;
+const receiptFontSize = 12;
 const fontMedium = '500';
 
-const columnWidthPercentages = [30, 30, 40];
+const columnWidthPercentages = [29, 28, 43];
 const rowPadding = 12;
 const tableHeaderHeight = 38;
 const pageTopMargin = 72;
-const pageBottomMargin = 24;
+const pageBottomMargin = 36;
 const contentMaxWidth = 768;
 
 const titleFontSize = 18;
@@ -119,20 +117,28 @@ const renderLabelAndText = (options: RenderLabelAndTextOptions) => {
     fontStyle: fontMedium,
     fontFamily: 'Inter',
     fill: labelFill,
-    fontSize: textSm,
+    fontSize: receiptFontSize,
   });
+
+  const contentWidth = width - columnPadding;
+  const inline = label.width() + receiptFontSize * 4 <= contentWidth;
+
+  if (!inline) {
+    label.width(contentWidth);
+    label.wrap('word');
+  }
 
   group.add(label);
 
   const value = new Konva.Text({
-    x: label.width(),
-    y: 0,
-    width: width - label.width(),
+    x: inline ? label.width() : 0,
+    y: inline ? 0 : label.height(),
+    width: contentWidth - (inline ? label.width() : 0),
     fontFamily: 'Inter',
     text: options.text,
     fill: valueFill,
-    wrap: 'char',
-    fontSize: textSm,
+    wrap: 'word',
+    fontSize: receiptFontSize,
   });
 
   group.add(value);
@@ -156,7 +162,7 @@ const renderRowHeader = (options: RenderRowHeaderOptions) => {
 
   const headerFontStyling = {
     fontFamily: 'Inter',
-    fontSize: 11,
+    fontSize: receiptFontSize,
     fontStyle: fontMedium,
     verticalAlign: 'middle',
     fill: textMutedForeground,
@@ -165,7 +171,7 @@ const renderRowHeader = (options: RenderRowHeaderOptions) => {
 
   const header1 = new Konva.Text({
     x: rowPadding,
-    width: columnOneWidth,
+    width: columnOneWidth - columnPadding,
     text: i18n._(msg`Signer Events`),
     ...headerFontStyling,
   });
@@ -173,7 +179,7 @@ const renderRowHeader = (options: RenderRowHeaderOptions) => {
 
   const header2 = new Konva.Text({
     x: columnOneWidth + rowPadding,
-    width: columnTwoWidth,
+    width: columnTwoWidth - columnPadding,
     text: i18n._(msg`Signature`),
     ...headerFontStyling,
   });
@@ -181,7 +187,7 @@ const renderRowHeader = (options: RenderRowHeaderOptions) => {
 
   const header3 = new Konva.Text({
     x: columnOneWidth + columnTwoWidth + rowPadding,
-    width: columnThreeWidth,
+    width: columnThreeWidth - columnPadding,
     text: i18n._(msg`Details`),
     ...headerFontStyling,
   });
@@ -212,7 +218,7 @@ const renderColumnOne = (options: RenderColumnOptions) => {
   const textFontStyling = {
     x: 0,
     fontFamily: 'Inter',
-    wrap: 'char',
+    wrap: 'word',
     lineHeight: 1.2,
     fill: textMutedForeground,
     width: width - columnPadding,
@@ -222,7 +228,7 @@ const renderColumnOne = (options: RenderColumnOptions) => {
     const nameText = new Konva.Text({
       y: 0,
       text: recipient.name,
-      fontSize: textBase,
+      fontSize: receiptFontSize,
       ...textFontStyling,
       fontStyle: fontMedium,
     });
@@ -233,7 +239,7 @@ const renderColumnOne = (options: RenderColumnOptions) => {
   const emailText = new Konva.Text({
     y: columnGroup.getClientRect().height,
     text: recipient.email,
-    fontSize: textBase,
+    fontSize: receiptFontSize,
     ...textFontStyling,
   });
 
@@ -242,7 +248,7 @@ const renderColumnOne = (options: RenderColumnOptions) => {
   const roleText = new Konva.Text({
     y: columnGroup.getClientRect().height + textSectionPadding,
     text: i18n._(RECIPIENT_ROLES_DESCRIPTION[recipient.role].roleName),
-    fontSize: textSm,
+    fontSize: receiptFontSize,
     ...textFontStyling,
   });
   columnGroup.add(roleText);
@@ -250,7 +256,7 @@ const renderColumnOne = (options: RenderColumnOptions) => {
   const authLabel = new Konva.Text({
     y: columnGroup.getClientRect().height + textSectionPadding,
     text: `${i18n._(msg`Authentication Level`)}:`,
-    fontSize: textSm,
+    fontSize: receiptFontSize,
     fontStyle: fontMedium,
     ...textFontStyling,
   });
@@ -259,7 +265,7 @@ const renderColumnOne = (options: RenderColumnOptions) => {
   const authValue = new Konva.Text({
     y: columnGroup.getClientRect().height,
     text: recipient.authLevel,
-    fontSize: textSm,
+    fontSize: receiptFontSize,
     ...textFontStyling,
   });
   columnGroup.add(authValue);
@@ -282,7 +288,7 @@ const renderColumnTwo = (options: RenderColumnOptions) => {
     const signatureContainer = new Konva.Group({ x: 0, y: 0 });
 
     const minSignatureHeight = 40;
-    const maxSignatureWidth = 100;
+    const maxSignatureWidth = Math.min(100, columnWidth - 8);
 
     // Signature content
     if (recipient.signatureField?.signature?.signatureImageAsBase64) {
@@ -358,7 +364,7 @@ const renderColumnTwo = (options: RenderColumnOptions) => {
       fill: textMutedForeground,
       width: columnWidth,
       fontFamily: 'Inter',
-      fontSize: textSm,
+      fontSize: receiptFontSize,
       fontStyle: fontMedium,
       lineHeight: 1.4,
     });
@@ -369,8 +375,8 @@ const renderColumnTwo = (options: RenderColumnOptions) => {
       y: column.getClientRect().height,
       text: recipient.signatureField.secondaryId.toUpperCase(),
       fill: textMutedForeground,
-      fontFamily: 'monospace',
-      fontSize: textSm,
+      fontFamily: 'Inter',
+      fontSize: receiptFontSize,
       width: columnWidth,
       wrap: 'char',
     });
@@ -382,7 +388,7 @@ const renderColumnTwo = (options: RenderColumnOptions) => {
       text: 'N/A',
       fill: textMutedForeground,
       fontFamily: 'Inter',
-      fontSize: textSm,
+      fontSize: receiptFontSize,
     });
     column.add(naText);
   }
@@ -399,7 +405,7 @@ const renderColumnTwo = (options: RenderColumnOptions) => {
 
   const deviceLabelAndText = renderLabelAndText({
     label: i18n._(msg`Device`),
-    text: getDevice(relevantLog?.userAgent),
+    text: getDevice(relevantLog?.userAgent) || i18n._(msg`Unknown`),
     width,
     y: column.getClientRect().height + 6,
   });
@@ -565,10 +571,18 @@ const renderRow = (options: RenderRowOptions) => {
   return rowGroup;
 };
 
-const renderBranding = async ({ qrToken, i18n }: { qrToken: string | null; i18n: I18n }) => {
+const renderBranding = async ({
+  qrToken,
+  i18n,
+  width,
+}: {
+  qrToken: string | null;
+  i18n: I18n;
+  width: number;
+}) => {
   const branding = new Konva.Group();
 
-  const brandingHeight = 12;
+  const brandingHeight = 18;
 
   const text = new Konva.Text({
     x: 0,
@@ -576,8 +590,7 @@ const renderBranding = async ({ qrToken, i18n }: { qrToken: string | null; i18n:
     text: i18n._(msg`Signing certificate provided by`) + ':',
     fontStyle: fontMedium,
     fontFamily: 'Inter',
-    fontSize: textSm,
-    height: brandingHeight,
+    fontSize: receiptFontSize,
   });
 
   const logoPath = path.join(process.cwd(), 'public/static/logo.png');
@@ -586,11 +599,20 @@ const renderBranding = async ({ qrToken, i18n }: { qrToken: string | null; i18n:
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
   const img = new SkiaImage(logo) as unknown as HTMLImageElement;
 
+  const logoWidth = brandingHeight * (img.width / img.height);
+  const inlineLogo = text.width() + 16 + logoWidth <= width;
+
+  if (!inlineLogo) {
+    text.width(width);
+    text.wrap('word');
+  }
+
   const documensoImage = new Konva.Image({
     image: img,
     height: brandingHeight,
-    width: brandingHeight * (img.width / img.height),
-    x: text.width() + 16,
+    width: logoWidth,
+    x: inlineLogo ? text.width() + 16 : width - logoWidth,
+    y: inlineLogo ? 0 : text.height() + 8,
   });
 
   const qrSize = qrToken ? 72 : 0;
@@ -637,15 +659,80 @@ type GroupRowsIntoPagesOptions = {
   };
 };
 
+// An exceptionally long signer row uses full-width continuation blocks. Move
+// whole measured lines between pages so no page boundary cuts through a glyph.
+const paginateOversizedRow = (row: Konva.Group, width: number, maxHeight: number) => {
+  const pages: Konva.Group[] = [];
+  const usableHeight = maxHeight - rowPadding * 2 - 2;
+  let page = new Konva.Group({ name: 'continued-signer' });
+  let y = rowPadding;
+
+  const finishPage = () => {
+    page.add(new Konva.Rect({ width: width + rowPadding * 2, height: Math.min(y + rowPadding, maxHeight) }));
+    pages.push(page);
+  };
+
+  const add = (item: Konva.Text | Konva.Image) => {
+    const height = item.height();
+
+    if (y + height > rowPadding + usableHeight) {
+      finishPage();
+      page = new Konva.Group({ name: 'continued-signer' });
+      y = rowPadding;
+    }
+
+    item.position({ x: rowPadding, y });
+    page.add(item);
+    y += height;
+  };
+
+  for (const item of row.find('Text, Image')) {
+    if (item instanceof Konva.Image) {
+      const scale = Math.min(1, width / item.width(), usableHeight / item.height());
+      add(item.clone({ width: item.width() * scale, height: item.height() * scale }));
+    } else if (item instanceof Konva.Text && item.text()) {
+      const style = {
+        fontFamily: item.fontFamily(),
+        fontStyle: item.fontStyle(),
+        fontSize: item.fontSize(),
+        fill: item.fill(),
+        lineHeight: Math.max(item.lineHeight(), 1.2),
+      };
+      const measure = new Konva.Text(style);
+      const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+      for (const paragraph of item.text().split('\n')) {
+        let line = '';
+        for (const { segment } of segmenter.segment(paragraph)) {
+          if (line && measure.measureSize(line + segment).width > width) {
+            add(new Konva.Text({ ...style, text: line }));
+            line = '';
+          }
+          line += segment;
+        }
+        add(new Konva.Text({ ...style, text: line || ' ' }));
+      }
+
+      y += 4;
+    }
+  }
+
+  if (page.getChildren().length > 0) {
+    finishPage();
+  }
+
+  return pages;
+};
+
 const groupRowsIntoPages = (options: GroupRowsIntoPagesOptions) => {
   const { recipients, maxHeight, i18n, columnWidths, envelopeOwner } = options;
 
   const rowHeader = renderRowHeader({ columnWidths, i18n });
-  const rowHeaderHeight = rowHeader.getClientRect().height;
+  const rowsHeight = maxHeight - rowHeader.getClientRect().height;
 
   const groupedRows: Konva.Group[][] = [[]];
 
-  let availablePageHeight = maxHeight - rowHeaderHeight;
+  let availablePageHeight = rowsHeight;
   let currentGroupedRowIndex = 0;
 
   // Group rows into pages.
@@ -654,19 +741,32 @@ const groupRowsIntoPages = (options: GroupRowsIntoPagesOptions) => {
 
     const rowHeight = row.getClientRect().height;
 
-    if (rowHeight > availablePageHeight) {
-      currentGroupedRowIndex++;
-      groupedRows[currentGroupedRowIndex] = [row];
-      availablePageHeight = maxHeight - rowHeaderHeight;
-    } else {
-      groupedRows[currentGroupedRowIndex].push(row);
+    if (rowHeight > rowsHeight) {
+      const width = columnWidths.reduce((total, column) => total + column, 0);
+      if (groupedRows[currentGroupedRowIndex].length === 0) {
+        groupedRows.pop();
+      }
+
+      for (const continuation of paginateOversizedRow(row, width, rowsHeight)) {
+        groupedRows.push([continuation]);
+      }
+      groupedRows.push([]);
+      currentGroupedRowIndex = groupedRows.length - 1;
+      availablePageHeight = rowsHeight;
+      continue;
     }
 
-    // Reduce available height by the row height.
+    if (rowHeight > availablePageHeight) {
+      currentGroupedRowIndex++;
+      groupedRows[currentGroupedRowIndex] = [];
+      availablePageHeight = rowsHeight;
+    }
+
+    groupedRows[currentGroupedRowIndex].push(row);
     availablePageHeight -= rowHeight;
   }
 
-  return groupedRows;
+  return recipients.length ? groupedRows.filter((rows) => rows.length > 0) : groupedRows;
 };
 
 type RenderTablesOptions = {
@@ -684,6 +784,10 @@ const renderTables = (options: RenderTablesOptions) => {
   for (const rows of groupedRows) {
     const table = new Konva.Group();
     const tableHeader = renderRowHeader({ columnWidths, i18n });
+
+    if (rows[0]?.hasName('continued-signer')) {
+      tableHeader.getChildren().slice(1).forEach((node) => node.destroy());
+    }
 
     table.add(tableHeader);
 
@@ -742,7 +846,23 @@ export async function renderCertificate({
   // Helper to render a Konva stage to a PNG buffer
   let stage: Konva.Stage | null = new Konva.Stage({ width: pageWidth, height: pageHeight });
 
-  const maxTableHeight = pageHeight - pageTopMargin - pageBottomMargin;
+  const createFooter = () => {
+    const footer = new Konva.Text({
+      x: margin,
+      text: `${i18n._(msg`Envelope ID`)}: ${envelopeId}`,
+      fontFamily: 'Inter',
+      fontSize: receiptFontSize,
+      fill: textMutedForeground,
+      width: tableWidth,
+      wrap: 'word',
+    });
+
+    footer.y(pageHeight - footer.height() - 10);
+    return footer;
+  };
+
+  const bottomMargin = Math.max(pageBottomMargin, createFooter().height() + 20);
+  const maxTableHeight = pageHeight - pageTopMargin - bottomMargin;
 
   const groupedRows = groupRowsIntoPages({
     recipients,
@@ -754,7 +874,7 @@ export async function renderCertificate({
 
   const tables = renderTables({ groupedRows, columnWidths, i18n });
 
-  const brandingGroup = await renderBranding({ qrToken, i18n });
+  const brandingGroup = await renderBranding({ qrToken, i18n, width: tableWidth });
   const brandingRect = brandingGroup.getClientRect();
   const brandingTopPadding = 24;
 
@@ -790,7 +910,7 @@ export async function renderCertificate({
 
     // Add QR code and branding on the last page if there is space.
     if (index === tables.length - 1 && !hidePoweredBy) {
-      const remainingHeight = pageHeight - group.getClientRect().height - pageBottomMargin;
+      const remainingHeight = pageHeight - group.getClientRect().height - bottomMargin;
 
       if (brandingRect.height + brandingTopPadding <= remainingHeight) {
         brandingGroup.setAttrs({
@@ -803,15 +923,7 @@ export async function renderCertificate({
       }
     }
 
-    const footerText = new Konva.Text({
-      x: margin,
-      y: pageHeight - textXs - 10,
-      text: `${i18n._(msg`Envelope ID`)}: ${envelopeId}`,
-      fontFamily: 'Inter',
-      fontSize: textXs,
-      fill: textMutedForegroundLight,
-    });
-    page.add(footerText);
+    page.add(createFooter());
 
     page.add(group);
     stage.add(page);
@@ -831,15 +943,7 @@ export async function renderCertificate({
       y: pageTopMargin / 2, // Less padding since there's nothing else on this page.
     } satisfies Partial<Konva.GroupConfig>);
 
-    const overflowFooterText = new Konva.Text({
-      x: margin,
-      y: pageHeight - textXs - 10,
-      text: `${i18n._(msg`Envelope ID`)}: ${envelopeId}`,
-      fontFamily: 'Inter',
-      fontSize: textXs,
-      fill: textMutedForegroundLight,
-    });
-    page.add(overflowFooterText);
+    page.add(createFooter());
 
     page.add(brandingGroup);
     stage.add(page);

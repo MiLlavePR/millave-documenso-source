@@ -1,3 +1,5 @@
+import { approvedPreview, requirePreview } from '../private-contracts/preview';
+import { lockEnvelope } from '../envelope/lock-envelope';
 import { jobs } from '@documenso/lib/jobs/client';
 import { prisma } from '@documenso/prisma';
 import type { Envelope, Prisma } from '@prisma/client';
@@ -20,11 +22,12 @@ export type CancelDocumentOptions = {
   id: EnvelopeIdOptions;
   userId: number;
   teamId: number;
+  privateClosure?: { requestId: string; operationId: string };
   reason?: string;
   requestMetadata: ApiRequestMetadata;
 };
 
-export const cancelDocument = async ({ id, userId, teamId, reason, requestMetadata }: CancelDocumentOptions) => {
+export const cancelDocument = async ({ id, userId, teamId, reason, requestMetadata, privateClosure }: CancelDocumentOptions) => {
   // Resolve the envelope through the visibility-aware helper so the caller must
   // have read access (ownership OR team membership with sufficient visibility OR
   // team-email). This prevents cancelling a document the caller cannot see.
@@ -70,7 +73,20 @@ export const cancelDocument = async ({ id, userId, teamId, reason, requestMetada
     });
   }
 
+  const preview = approvedPreview();
+  if (preview || privateClosure) {
+    requirePreview(preview && privateClosure && preview.userId === userId && preview.teamId === teamId &&
+      envelope.externalId === privateClosure.requestId);
+  }
   const updatedEnvelope = await prisma.$transaction(async (tx) => {
+    if (privateClosure) {
+      const locked = await lockEnvelope(tx, envelope.id);
+      requirePreview(locked.status === DocumentStatus.PENDING && !locked.deletedAt);
+      requirePreview(await tx.$executeRaw`UPDATE private_preview.upload
+        SET closure=pg_current_xact_id(),operation=${privateClosure.operationId}
+        WHERE envelope=${envelope.id} AND request=${privateClosure.requestId} AND closure IS NULL
+          AND owner_id=${userId} AND team_id=${teamId} AND distribution IS NOT NULL AND binding IS NOT NULL` === 1);
+    }
     // A team, URL, external ID or title alone cannot opt a document into
     // private handling. Only the separate registration role can link it.
     const [registration] = await tx.$queryRaw<{ linked: boolean }[]>`
@@ -81,6 +97,10 @@ export const cancelDocument = async ({ id, userId, teamId, reason, requestMetada
 
     if (!registration || typeof registration.linked !== 'boolean') {
       throw new AppError(AppErrorCode.UNKNOWN_ERROR);
+    }
+
+    if (privateClosure && !registration.linked) {
+      throw cancellationConflict();
     }
 
     if (!registration.linked && envelope.status !== DocumentStatus.PENDING) {
@@ -118,14 +138,16 @@ export const cancelDocument = async ({ id, userId, teamId, reason, requestMetada
   const legacyDocumentId = mapSecondaryIdToDocumentId(envelope.secondaryId);
 
   // Send cancellation emails to recipients via the resilient background job.
-  await jobs.triggerJob({
-    name: 'send.document.cancelled.emails',
-    payload: {
-      documentId: legacyDocumentId,
-      cancellationReason: reason,
-      requestMetadata: requestMetadata.requestMetadata,
-    },
-  });
+  if (!privateClosure) {
+    await jobs.triggerJob({
+      name: 'send.document.cancelled.emails',
+      payload: {
+        documentId: legacyDocumentId,
+        cancellationReason: reason,
+        requestMetadata: requestMetadata.requestMetadata,
+      },
+    });
+  }
 
   // Trigger the webhook with the updated (cancelled) envelope payload.
   await triggerWebhook({

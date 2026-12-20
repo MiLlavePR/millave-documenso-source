@@ -25,6 +25,7 @@ import type { RequestIdVariables } from 'hono/request-id';
 import { requestId } from 'hono/request-id';
 import type { Logger } from 'pino';
 
+import { privateContracts } from './api/private-contracts';
 import { aiRoute } from './api/ai/route';
 import { downloadRoute } from './api/download/download';
 import { filesRoute } from './api/files/files';
@@ -143,6 +144,7 @@ app.use('/api/trpc/*', reactRouterTrpcServer);
 // Unstable API server routes. Order matters for these two.
 app.get(`/api/v2/openapi.json`, (c) => c.json(openApiDocument));
 // Shadows the download routes that tRPC defines since tRPC-to-openapi doesn't support their return types.
+app.route('/api/v2/private-contracts', privateContracts);
 app.route(`/api/v2`, downloadRoute);
 app.use(`/api/v2/*`, async (c) =>
   openApiTrpcServerHandler(c, {
