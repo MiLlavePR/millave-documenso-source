@@ -26,6 +26,7 @@ const policy = z.object({
   receiptMinPoints: z.literal(12),
   providerMailDisabled: z.literal(true),
   nativeRecoveryVerified: z.literal(true),
+  httpsOnlyIngressVerified: z.literal(true).optional(),
 }).strict();
 
 const expected = (ok: unknown) => {

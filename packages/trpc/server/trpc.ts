@@ -123,6 +123,7 @@ export const authenticatedMiddleware = t.middleware(async ({ ctx, next, path, me
       ctx: {
         ...ctx,
         logger: trpcApiV2Logger,
+        authenticatedApiTokenId: apiToken.id,
         user: apiToken.user,
         teamId: apiToken.teamId,
         session: null,
@@ -181,6 +182,7 @@ export const authenticatedMiddleware = t.middleware(async ({ ctx, next, path, me
       ...ctx,
       teamId: ctx.teamId || -1,
       logger: trpcSessionLogger,
+      authenticatedApiTokenId: null,
       user: ctx.user,
       session: ctx.session,
       metadata: {

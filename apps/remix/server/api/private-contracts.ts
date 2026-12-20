@@ -1,5 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 
+import { acceptsServiceRequest } from '@documenso/lib/server-only/private-contracts/ingress';
+
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import { cancelDocument } from '@documenso/lib/server-only/document/cancel-document';
 import { sendDocument } from '@documenso/lib/server-only/document/send-document';
@@ -42,9 +44,7 @@ privateContracts.all('*', async (c) => {
     const url = new URL(req.url);
     const prefix = '/api/v2/private-contracts/';
     const token = req.headers.get('authorization');
-    requirePreview(url.origin === scope.origin && url.pathname.startsWith(prefix) &&
-      !url.search && !req.headers.has('cookie') && !req.headers.has('origin') &&
-      token && !/\s/.test(token) && token.length <= 512 && !process.env.NEXT_PRIVATE_DATABASE_REPLICA_URLS);
+    requirePreview(token && acceptsServiceRequest(req, scope) && url.pathname.startsWith(prefix));
     const key = await getApiTokenByToken({
       token,
     });

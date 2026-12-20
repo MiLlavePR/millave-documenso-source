@@ -1,4 +1,7 @@
-import { approvedPreview, requirePreview, sha } from '@documenso/lib/server-only/private-contracts/preview';
+import { acceptsPreviewCreation } from '@documenso/lib/server-only/private-contracts/ingress';
+import { getTeamSettings } from '@documenso/lib/server-only/team/get-team-settings';
+import { ZDocumentEmailSettingsSchema } from '@documenso/lib/types/document-email';
+import { approvedPreview, requirePreview, requireReview, sha } from '@documenso/lib/server-only/private-contracts/preview';
 import { getServerLimits } from '@documenso/ee/server-only/limits/server';
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import { convertToPdf } from '@documenso/lib/server-only/document-conversion';
@@ -38,6 +41,10 @@ export const createEnvelopeRoute = authenticatedProcedure
       teamId: ctx.teamId,
       input,
       apiRequestMetadata: ctx.metadata,
+      serviceRequest: {
+        req: ctx.req,
+        apiTokenId: ctx.authenticatedApiTokenId,
+      },
       logger: ctx.logger,
     });
   });
@@ -61,6 +68,10 @@ type CreateEnvelopeRouteOptions = {
     contentImages?: File[];
   };
   apiRequestMetadata: ApiRequestMetadata;
+  serviceRequest?: {
+    req: Request;
+    apiTokenId: number | null;
+  };
 
   /**
    * Optional pino logger threaded from the calling tRPC context. Passed to
@@ -78,6 +89,7 @@ export const createEnvelopeRouteCaller = async ({
   teamId,
   input,
   apiRequestMetadata,
+  serviceRequest,
   logger,
   options = {},
 }: CreateEnvelopeRouteOptions) => {
@@ -132,10 +144,22 @@ export const createEnvelopeRouteCaller = async ({
 
   const scope = approvedPreview();
   if (scope) {
-    requirePreview(scope.userId === userId && scope.teamId === teamId && apiRequestMetadata.auth === 'api' &&
-      apiRequestMetadata.source === 'apiV2' && externalId && files.length === 1 &&
-      files[0].type === 'application/pdf' && type === 'DOCUMENT' && !formValues && !contents.length &&
-      !contentImages.length && !attachments?.length && !delegatedDocumentOwner);
+    const reminders = meta?.reminderSettings;
+    requirePreview(
+      serviceRequest &&
+      acceptsPreviewCreation(scope, { ...serviceRequest, userId, teamId }, recipients) &&
+      apiRequestMetadata.auth === 'api' && apiRequestMetadata.source === 'apiV2' &&
+      externalId && /^[A-Za-z0-9_-]{1,160}$/.test(externalId) &&
+      files.length === 1 && files[0].type === 'application/pdf' && type === 'DOCUMENT' &&
+      !formValues && !contents.length && !contentImages.length && !attachments?.length && !delegatedDocumentOwner &&
+      meta?.signingOrder === 'PARALLEL' && !meta.allowDictateNextSigner &&
+      !Object.values(ZDocumentEmailSettingsSchema.parse(meta.emailSettings)).some(Boolean) &&
+      reminders && 'disabled' in reminders.sendAfter && 'disabled' in reminders.repeatEvery,
+    );
+    await requireReview(scope);
+    const settings = await getTeamSettings({ userId, teamId });
+    requirePreview(!settings.defaultRecipients ||
+      (Array.isArray(settings.defaultRecipients) && settings.defaultRecipients.length === 0));
   }
 
   // For each file: convert to PDF if needed, normalize, extract & clean placeholders, then upload.
@@ -158,6 +182,9 @@ export const createEnvelopeRouteCaller = async ({
       // Todo: Embeds - Might need to add this for client-side embeds in the future.
       const { cleanedPdf, placeholders } = await extractPdfPlaceholders(normalized);
 
+      if (scope) {
+        requirePreview(placeholders.length === 0);
+      }
       const { documentData, filePageCount } = await putPdfFileServerSide({
         name: file.name,
         type: 'application/pdf',

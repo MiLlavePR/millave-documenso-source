@@ -310,6 +310,10 @@ export const createEnvelope = async ({
       ? ZDefaultRecipientsSchema.parse(settings.defaultRecipients)
       : [];
 
+  if (privateUpload) {
+    requirePreview(parsedDefaultRecipients.length === 0);
+  }
+
   const defaultRecipients: CreateEnvelopeRecipientOptions[] = parsedDefaultRecipients.map((recipient) => ({
     email: recipient.email,
     name: recipient.name,
